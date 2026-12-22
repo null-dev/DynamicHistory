@@ -1,97 +1,65 @@
-/**
- * Copyright (c) 2018 Andy Bao
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
-/**
- * Shared JS
- */
+/* DynamicHistory — MIT, original copyright (c) 2017 Andy Bao. */
+(function (root) {
+  "use strict";
+  const KEY = "dhSettingsV2";
+  const DEFAULTS = Object.freeze({
+    dangerDomains: "", safeDomains: "", badWords: "",
+    doRegexDangerDomains: false, doRegexSafeDomains: false,
+    doRegexDangerKeywords: false, doCheckEntireUrl: false,
+    scanAll: false, continuousMatching: false, caseSensitive: false,
+    wholeWords: true, mode: "preview", theme: "system",
+    doPrefix: true, doOutline: true, doBadge: true, injectCss: false,
+    prefixText: "[DH] ", outlineColor: "#ff0000", badgeText: "!",
+    badgeColor: "#ff0000", cssCode: ""
+  });
+  const legacyKeys = Object.keys(DEFAULTS).filter(k => !["mode","theme","caseSensitive","wholeWords"].includes(k));
+  function normalize(value) {
+    const raw = value && typeof value === "object" ? value : {};
+    const out = {...DEFAULTS};
+    for (const key of Object.keys(DEFAULTS)) {
+      if (typeof raw[key] === typeof DEFAULTS[key]) out[key] = raw[key];
+    }
+    if (!["preview","automatic"].includes(out.mode)) out.mode = "preview";
+    if (!["system","light","dark"].includes(out.theme)) out.theme = "system";
+    for (const key of ["outlineColor","badgeColor"]) {
+      if (!/^#[0-9a-f]{6}$/i.test(out[key])) out[key] = DEFAULTS[key];
+    }
+    return out;
+  }
+  async function getSettings(api = browser) {
+    const local = await api.storage.local.get([KEY, ...legacyKeys]);
+    if (local[KEY]) return normalize(local[KEY]);
+    // Old releases wrote both stores; prefer existing local data. Never merge
+    // independently stale values or silently activate destructive rules.
+    let old = local;
+    if (!legacyKeys.some(key => Object.prototype.hasOwnProperty.call(local,key)) && api.storage.sync) {
+      try { old = await api.storage.sync.get(legacyKeys); } catch (_) { /* optional legacy store */ }
+    }
+    return normalize({...old, mode: "preview"});
+  }
+  async function saveSettings(value, api = browser) {
+    const normalized = normalize(value);
+    const current = await api.storage.local.get(KEY);
+    // Keep the same key and preserve unknown fields for forward-compatible
+    // upgrades. Saving options never clears local or sync storage.
+    await api.storage.local.set({[KEY]: {...current[KEY], ...normalized}});
+    return normalized;
+  }
+  async function ensureSettings(api = browser) {
+    const first = await api.storage.local.get(KEY);
+    if (first[KEY]) return normalize(first[KEY]);
+    const migrated = await getSettings(api);
+    // A settings window may have saved while migration read legacy storage.
+    const latest = await api.storage.local.get(KEY);
+    if (latest[KEY]) return normalize(latest[KEY]);
+    await api.storage.local.set({[KEY]: migrated});
+    return migrated;
+  }
+  function applyTheme(theme, doc = document) {
+    doc.documentElement.dataset.theme = theme;
+  }
+  const dh = {KEY,DEFAULTS,normalize,getSettings,saveSettings,ensureSettings,applyTheme};
+  root.DH = dh;
+  if (typeof module === "object" && module.exports) module.exports = dh;
+})(globalThis);
 
-let isChrome = typeof browser === "undefined";
-
-function DEFAULT_OPTIONS() {
-	return {
-		dangerDomains: '',
-		safeDomains: '',
-		badWords: '',
-		historyProcessor: '',
-
-		doRegexDangerDomains: false,
-		doRegexSafeDomains: false,
-		doRegexDangerKeywords: false,
-		doCheckEntireUrl: false,
-		scanAll: false,
-		continuousMatching: false,
-
-		doPrefix: true,
-		doOutline: true,
-		doBadge: true,
-		injectCss: false,
-		injectJs: false,
-
-		prefixText: '[DH] ',
-		outlineColor: '#ff0000',
-		badgeText: '!',
-		badgeColor: '#ff0000',
-		cssCode: '',
-		jsCode: ''
-	};
-}
-
-//Get proper storage mechanism
-function storage() {
-	// Reliable storage shim
-	return {
-		get: function(def, callback) {
-			// Always try sync storage first
-			if(chrome.storage.sync != null) {
-				chrome.storage.sync.get(def, function(items) {
-					if(items != null) {
-						// Sync storage works! Use sync storage items!
-						callback(items);
-					} else {
-						// Sync storage not available
-						// use local
-						chrome.storage.local.get(def, callback);
-					}
-				});
-			} else {
-				// Sync storage not enabled so only choice is local
-				chrome.storage.local.get(def, callback);
-			}
-		},
-		set: function(contents, callback) {
-			// Set both storages (cannot reliably detect which is available)
-			if(chrome.storage.sync != null) {
-				// Set sync first (callback will still be called even
-				// if sync is disabled)
-				chrome.storage.sync.set(contents, function() {
-					// Done setting sync, set local
-					chrome.storage.local.set(contents, callback);
-				});
-			} else {
-				// Sync not enabled, only set local
-				chrome.storage.local.set(contents, callback);
-			}
-		},
-		clear: function(callback) {
-			// Clear both storages (cannot reliably detect which is available)
-			if(chrome.storage.sync != null) {
-				// Clear sync first (callback will still be called even
-				// if sync is disabled)
-				chrome.storage.sync.clear(function() {
-					// Done clearing sync, clear local
-					chrome.storage.local.clear(callback);
-				});
-			} else {
-				// Sync not enabled, only clear local
-				chrome.storage.local.clear(callback);
-			}
-		}
-	};
-}

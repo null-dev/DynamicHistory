@@ -1,47 +1,68 @@
 {
-	"manifest_version": 2,
-	"applications": {
-		"gecko": {
-			"id": "@dynamichistory"
-		}
-	},
-	"name": "DynamicHistory",
-	"short_name": "DynamicHistory",
-	"author": "nulldev",
-	"description": "Automagically delete history based on the keywords on the page!",
-	"version": "2.17",
-	"options_ui": {
-		"page": "options.html",
-		"chrome_style": true,
-		"browser_style": true
-	},
-
-	"permissions": [
-		"activeTab",
-		"tabs",
-		"<all_urls>",
-		"history",
-		"storage"
-	],
-	"icons": {
-		"16": "icon16.png",
-		"32": "icon32.png",
-		"48": "icon48.png",
-		"128": "icon128.png"
-	},
-	"background": {
-		"page": "background.html"
-	},
-	"browser_action": {
-		"default_icon": {
-			"16": "icon16.png",
-			"32": "icon32.png",
-			"48": "icon48.png",
-			"128": "icon128.png"
-		},
-		"default_popup": "popup.html"
-	},
-	"sandbox": {
-		"pages": ["history_processor_sandbox.html"]
-	}
+  "manifest_version": 2,
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "@dynamichistory",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "name": "DynamicHistory",
+  "short_name": "DynamicHistory",
+  "author": "nulldev",
+  "description": "Manage Firefox history with precise, transparent filtering rules.",
+  "version": "2.18.0",
+  "permissions": [
+    "tabs",
+    "history",
+    "storage",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "background": {
+    "scripts": [
+      "shared.js",
+      "matcher.js",
+      "background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "shared.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "browser_action": {
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    },
+    "default_popup": "popup.html",
+    "default_title": "DynamicHistory"
+  }
 }
+

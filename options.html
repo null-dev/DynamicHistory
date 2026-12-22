@@ -1,220 +1,31 @@
-<!--
-	Copyright (c) 2018 Andy Bao
-
-	THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-	IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-	FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-	AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-	LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-	OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-	SOFTWARE.
--->
-<!--
-	HTML Settings Page
--->
-<html>
-	<head>
-		<title>DynamicHistory Settings</title>
-		<!-- JQuery -->
-		<script src="jquery-3.3.1.min.js"></script>
-		<!-- Moment -->
-		<script src="moment.min.js"></script>
-		<!-- Shared -->
-		<script src="shared.js"></script>
-		<!-- Core Javascript -->
-		<script src="options.js"></script>
-		<style>
-#body h3 {margin: 0; padding:0;}
-#body h2, #body h1 {
-	font-weight: bold;
-	border-bottom: 1px solid grey;
-}
-.modal {
-	display: none; /* Hidden by default */
-	position: fixed; /* Stay in place */
-	z-index: 1; /* Sit on top */
-	left: 0;
-	top: 0;
-	width: 100%; /* Full width */
-	height: 100%; /* Full height */
-	overflow: auto; /* Enable scroll if needed */
-	background-color: rgb(0,0,0); /* Fallback color */
-	background-color: rgba(0,0,0,0.4); /* Black w/ opacity */
-	padding-top: 200px;
-}
-
-.close {
-	color: #fff;
-	float: right;
-	font-size: 28px;
-	font-weight: bold;
-}
-
-.close:hover,
-.close:focus {
-	opacity: 0.6;
-	text-decoration: none;
-	cursor: pointer;
-}
-
-.modal-header {
-	padding: 2px 16px;
-	color: white;
-}
-
-#clear_modal .modal-header {
-	background-color: #f44336;
-}
-
-#restore_modal .modal-header {
-	background-color: #4caf50;
-}
-
-.modal-body {padding: 2px 16px;}
-
-.modal-footer {
-	padding: 8px 16px;
-	border-top: 1px solid grey;
-}
-
-.modal-content {
-	position: relative;
-	background-color: #fefefe;
-	margin: auto;
-	padding: 0;
-	border: 1px solid #888;
-	width: 80%;
-	box-shadow: 0 4px 8px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19);
-	-webkit-animation-name: animatetop;
-	-webkit-animation-duration: 0.4s;
-	animation-name: animatetop;
-	animation-duration: 0.4s;
-}
-
-	@-webkit-keyframes animatetop {
-		from {top: -300px; opacity: 0}
-		to {top: 0; opacity: 1}
-	}
-
-	@keyframes animatetop {
-		from {top: -300px; opacity: 0}
-		to {top: 0; opacity: 1}
-	} 
-		</style>
-	</head>
-	<body>
-		<div id="body">
-			<h1>DynamicHistory Settings</h1>
-			<p>
-			by: <a href="http://nulldev.xyz">nulldev</a>
-			</p>
-			<p>
-			<b>Note:</b> Settings are saved automatically.
-			</p>
-			<h2>Removal criteria</h2>
-			<h3>Dangerous domains:</h3>
-			Always delete history for the following domains:<br />
-			<textarea id="danger_domains" rows="5" data-placeholder="Example:\n\nbad.example.com\nhorrible.bad.com"></textarea><br /><br />
-			<h3>Safe domains:</h3>
-			Never delete history for the following domains:<br />
-			<textarea id="safe_domains" rows="5" data-placeholder="Example:\n\ncool.example.com\ngod.example.com"></textarea><br /><br />
-			<h3>Dangerous keywords:</h3>
-			Delete the history for a page containing any of the following words:<br />
-			<textarea id="bad_words" rows="5" data-placeholder="Example:\n\nhorrible\ndisgusting\nbad"></textarea><br /><br />
-
-			<h2>Matching options (for advanced users)</h2>
-			<h3>Regex 'Dangerous domains':</h3>
-			Use regex to match for dangerous domains: <input id="do_regex_danger_domains" type="checkbox" /><br /><br />
-			<h3>Regex 'Safe domains':</h3>
-			Use regex to match for safe domains: <input id="do_regex_safe_domains" type="checkbox" /><br /><br />
-			<h3>Regex 'Dangerous keywords':</h3>
-			Use regex to match for dangerous keywords: <input id="do_regex_danger_keywords" type="checkbox" /><br /><br />
-			<h3>Check entire URL:</h3>
-			Check the entire URL (including protocol, path and query) when comparing domains. More useful if regex is enabled. <input id="do_check_entire_url" type="checkbox" /><br /><br />
-			<h3>Scan full HTML when matching 'Dangerous keywords':</h3>
-			Scan all HTML code instead of only scanning only visible text: <input id="scan_all" type="checkbox" /><br /><br />
-			<h3>Enable continuous matching:</h3>
-			Constantly monitor the page for any 'dangerous keywords'. May adversely affect browser performance. Enable this if DynamicHistory is not working on some pages. <input id="continuous_matching" type="checkbox" /><br /><br />
-
-			<h2>Display options</h2>
-			<h3>Append prefix:</h3>
-			Append a prefix to any tab that has it's history removed (buggy on some web pages): <input id="do_prefix" type="checkbox" /><br /><br />
-			<h3>Outline page:</h3>
-			Apply a colored outline to the page of any tab that has it's history removed (buggy on some web pages): <input id="do_outline" type="checkbox" /><br /><br />
-			<h3>Show badge:</h3>
-			Show a badge beside the DynamicHistory icon when viewing a tab that has it's history removed: <input id="do_badge" type="checkbox" /><br /><br />
-			<h3>Inject CSS:</h3>
-			Inject custom CSS into any page that has it's history removed: <input id="inject_css" type="checkbox" /><br /><br />
-			<h3>Inject JavaScript:</h3>
-			Inject custom JS into any page that has it's history removed: <input id="inject_js" type="checkbox" /><br /><br />
-
-			<h3>Prefix text:</h3>
-			The prefix to be appended if "Append Prefix" is enabled:<br />
-			<input id="prefix_text" type="text" /><br /><br />
-			<h3>Outline color:</h3>
-			The outline color of the page if "Outline Page" is enabled:<br />
-			<input id="outline_color" type="color" style="width: 100px"><br /><br />
-			<h3>Badge text:</h3>
-			The text of the badge to show if "Show Badge" is enabled:<br />
-			<input id="badge_text" type="text" /><br /><br />
-			<h3>Badge color:</h3>
-			The color of the badge to show if "Show Badge" is enabled:<br />
-			<input id="badge_color" type="color" style="width: 100px"><br /><br />
-			<h3>CSS code:</h3>
-			The CSS to be injected if "Inject CSS" is enabled:<br />
-			<textarea id="css_code" rows="5" data-placeholder="Example:\n\nbody {\n    filter: grayscale(100%);\n}"></textarea><br /><br />
-			<h3>JavaScript code:</h3>
-			The JavaScript to be injected if "Inject JavaScript" is enabled:<br />
-			<textarea id="js_code" rows="5" data-placeholder="Example:\n\nalert(&quot;History removed!&quot;);"></textarea><br /><br />
-
-			<div id="custom_hist_proc">
-				<h2>Advanced</h2>
-				<h3>Custom history processor:</h3>
-				Run a custom JavaScript function to modify history items as they are added to the history database.<br><br><b>Be careful when writing your own history processors</b>, as history processors are run continuously on a history entry until an iteration is reached where the entry is not modified by the history processor. When in doubt, open the console for the background page to monitor your history processor's activities so it doesn't end up in an infinite loop.<br />
-				<textarea id="history_processor" rows="10" cols="50" data-placeholder="Example:\n\n//Pretend that all the sites we visit are secure\nif(item.url.startsWith(&quot;http&quot;) && !item.url.startsWith(&quot;https&quot;))\n    item.url = item.url.replace('http', 'https');\n\n//Remove all FTP sites\nif(item.url.startsWith(&quot;ftp&quot;)\n    item.remove();"></textarea><br /><br />
-				<h3>History processor templates:</h3>
-				<div id="hp_templates">
-				</div>
-			</div>
-
-			<h2>Useful actions</h2>
-			<button id="clear_btn">Reset All Settings</button>
-			<button id="backup_btn">Backup Settings</button>
-			<button id="restore_btn">Restore Settings</button>
-			<input id="file_input" style="display:none" type="file" id="file-input" />
-			<br /><br />
-			<a id="oninstall_link" style="display:none" href="oninstall.html">View Installation Instructions</a>
-		</div>
-
-		<div id="clear_modal" class="modal">
-			<div class="modal-content">
-				<div class="modal-header">
-					<span class="close">&times;</span>
-					<h2>Reset all settings?</h2>
-				</div>
-				<div class="modal-body">
-					<p>Are you sure you want to reset all settings to their default values?</p>
-					<p>This action is irreversible!</p>
-				</div>
-				<div class="modal-footer">
-					<button id="clear_yes_btn">Yes</button>
-					<button id="clear_no_btn">No</button>
-				</div>
-			</div>
-		</div>
-		<div id="restore_modal" class="modal">
-			<div class="modal-content">
-				<div class="modal-header">
-					<span class="close">&times;</span>
-					<h2>Restore complete!</h2>
-				</div>
-				<div class="modal-body">
-					<p>Your settings have been restored!</p>
-				</div>
-				<div class="modal-footer">
-					<button id="restore_close_btn">Close</button>
-				</div>
-			</div>
-		</div>
-	</body>
-</html>
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DynamicHistory Settings</title><link rel="stylesheet" href="ui.css"><script defer src="shared.js"></script><script defer src="matcher.js"></script><script defer src="options.js"></script></head>
+<body class="settings">
+<header class="top"><div class="brand"><img src="icon48.png" alt=""><div><h1>DynamicHistory</h1><p>History filtering settings</p></div></div><label class="theme-label">Appearance<select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header>
+<div class="layout">
+<nav aria-label="Settings sections"><a href="#rules">Filtering rules</a><a href="#matching">Matching</a><a href="#preview">Test a rule</a><a href="#display">Visual indicators</a><a href="#data">Settings &amp; backup</a></nav>
+<main>
+<section class="panel" id="rules"><div class="section-heading"><div><h2>Filtering rules</h2><p>One rule per line. Safe domains always take precedence.</p></div><span id="rule-count" class="pill">0 rules</span></div>
+<div class="notice"><strong>Protect your existing history</strong><p>Preview mode checks rules without deleting anything. Automatic mode can remove every recorded visit to a matching URL.</p><label for="mode">History action</label><select id="mode"><option value="preview">Preview only (recommended)</option><option value="automatic">Apply existing removal rules</option></select></div>
+<div class="rule-grid">
+<div class="field"><label for="dangerDomains">Domains to match</label><textarea id="dangerDomains" rows="5" spellcheck="false" placeholder="example.com"></textarea><label class="toggle small"><input type="checkbox" id="doRegexDangerDomains"> Regular expressions</label></div>
+<div class="field"><label for="safeDomains">Safe domains</label><textarea id="safeDomains" rows="5" spellcheck="false" placeholder="docs.example.com"></textarea><label class="toggle small"><input type="checkbox" id="doRegexSafeDomains"> Regular expressions</label></div>
+<div class="field wide"><label for="badWords">Page keywords</label><textarea id="badWords" rows="5" spellcheck="false" placeholder="Example phrase"></textarea><label class="toggle small"><input type="checkbox" id="doRegexDangerKeywords"> Regular expressions</label></div>
+</div><p class="hint">Hostnames match exactly. Add subdomains as separate rules. Invalid rules prevent saving.</p><div id="errors" class="errors" role="alert" hidden></div></section>
+<section class="panel" id="matching"><h2>Matching behavior</h2><div class="setting"><div><label for="wholeWords">Match whole words</label><p>Prevents a keyword such as “art” matching “article”.</p></div><input type="checkbox" id="wholeWords"></div>
+<div class="setting"><div><label for="caseSensitive">Case-sensitive keywords</label><p>Compare uppercase and lowercase characters exactly.</p></div><input type="checkbox" id="caseSensitive"></div>
+<div class="setting"><div><label for="doCheckEntireUrl">Compare the complete URL</label><p>Literal rules must be a full HTTP(S) URL, not just a hostname.</p></div><input type="checkbox" id="doCheckEntireUrl"></div>
+<div class="setting"><div><label for="scanAll">Scan full HTML</label><p>Includes markup and hidden text; may match unrelated content.</p></div><input type="checkbox" id="scanAll"></div>
+<div class="setting"><div><label for="continuousMatching">Continuous matching</label><p>Recheck changing pages. Off by default to reduce CPU usage.</p></div><input type="checkbox" id="continuousMatching"></div></section>
+<section class="panel" id="preview"><h2>Test a rule</h2><p class="muted">Try sample data without accessing a website or modifying history.</p><div class="field"><label for="test-url">Page URL</label><input id="test-url" type="url" placeholder="https://example.com/article"></div><div class="field"><label for="test-text">Sample page text (optional)</label><textarea id="test-text" rows="3" placeholder="Enter a sample sentence"></textarea></div><button id="test" type="button">Test current rules</button><div id="test-result" role="status" class="result" hidden></div></section>
+<section class="panel" id="display"><h2>Visual indicators</h2><p class="muted">The red outline indicates confirmed removal, not merely a match.</p>
+<div class="setting"><div><label for="doOutline">Page outline</label><p>Display an unobtrusive outline when history was removed.</p></div><input type="checkbox" id="doOutline"></div><div class="inline-settings"><label>Outline color<input id="outlineColor" type="color"></label><div class="outline-demo" id="outline-demo" aria-hidden="true">Page preview</div></div>
+<div class="setting"><label for="doPrefix">Title prefix</label><input type="checkbox" id="doPrefix"></div><div class="field"><label for="prefixText">Prefix text</label><input id="prefixText" type="text"></div>
+<div class="setting"><label for="doBadge">Toolbar badge</label><input type="checkbox" id="doBadge"></div><div class="inline-settings"><label>Badge text<input id="badgeText" type="text" maxlength="4"></label><label>Badge color<input id="badgeColor" type="color"></label></div>
+<details><summary>Advanced display customization</summary><div class="setting"><label for="injectCss">Custom CSS</label><input type="checkbox" id="injectCss"></div><div class="field"><label for="cssCode">CSS applied to matched pages after removal</label><textarea id="cssCode" rows="5" spellcheck="false" placeholder="/* Add styles here */"></textarea></div></details></section>
+<section class="panel" id="data"><h2>Settings &amp; backup</h2><p class="muted">Settings are stored locally on this Firefox profile. Importing or restoring a backup never activates automatic removal.</p><div class="actions"><button id="backup" class="secondary">Export settings</button><button id="restore" class="secondary">Import settings</button><button id="reset" class="danger">Reset settings</button><input id="file-input" type="file" accept="application/json,.json" hidden></div><p class="hint">DynamicHistory 2.18.0 · MIT-licensed · Original project by Andy Bao</p></section>
+</main></div>
+<footer class="savebar"><div><strong id="save-status" role="status">Loading settings…</strong><p id="save-detail">Review settings before saving.</p></div><button id="save" class="primary" disabled>Save changes</button></footer>
+<dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="actions"><button value="cancel" class="secondary">Cancel</button><button value="confirm" class="primary">Confirm</button></div></form></dialog>
+</body></html>
