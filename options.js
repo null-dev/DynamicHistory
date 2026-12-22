@@ -1,324 +1,90 @@
-/**
- * Copyright (c) 2018 Andy Bao
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
-/**
- * Core JS for Settings
- */
-
-//Load settings
-function loadSettings(callback) {
-	storage().get(DEFAULT_OPTIONS(), function(items) {
-		$('#danger_domains').val(items.dangerDomains);
-		$('#safe_domains').val(items.safeDomains);
-		$('#bad_words').val(items.badWords);
-		$('#history_processor').val(items.historyProcessor);
-
-		$('#do_regex_danger_domains').prop('checked', items.doRegexDangerDomains);
-		$('#do_regex_safe_domains').prop('checked', items.doRegexSafeDomains);
-		$('#do_regex_danger_keywords').prop('checked', items.doRegexDangerKeywords);
-		$('#do_check_entire_url').prop('checked', items.doCheckEntireUrl);
-		$('#scan_all').prop('checked', items.scanAll);
-		$('#continuous_matching').prop('checked', items.continuousMatching);
-
-		$('#do_prefix').prop('checked', items.doPrefix);
-		$('#do_outline').prop('checked', items.doOutline);
-		$('#do_badge').prop('checked', items.doBadge);
-		$('#inject_css').prop('checked', items.injectCss);
-		$('#inject_js').prop('checked', items.injectJs);
-
-		$('#prefix_text').val(items.prefixText);
-		$('#outline_color').val(items.outlineColor);
-		$('#badge_text').val(items.badgeText);
-		$('#badge_color').val(items.badgeColor);
-		$('#css_code').val(items.cssCode);
-		$('#js_code').val(items.jsCode);
-		updateInputStates();
-
-		//Initalize placeholders
-		$('textarea').each(function() {
-			if($(this).val() == '') {
-				$(this).val(pVal($(this)));
-				$(this).css('color', 'grey');
-			}
-		});
-
-		if(callback)
-			callback();
-	});
+/* DynamicHistory — MIT, original copyright (c) 2017 Andy Bao. */
+"use strict";
+const $=id=>document.getElementById(id);
+const keys=Object.keys(DH.DEFAULTS);
+let saved=null, dirty=false;
+function readForm(){
+  const result={};
+  for(const key of keys){
+    const field=$(key);
+    result[key]=field.type==="checkbox"?field.checked:field.value;
+  }
+  return DH.normalize(result);
 }
-//Save settings
-let saveSettings = debounce(function() {
-	storage().set({
-		dangerDomains: ignoreP($('#danger_domains')),
-		safeDomains: ignoreP($('#safe_domains')),
-		badWords: ignoreP($('#bad_words')),
-		historyProcessor: ignoreP($('#history_processor')),
-
-		doRegexDangerDomains: $('#do_regex_danger_domains').prop('checked'),
-		doRegexSafeDomains: $('#do_regex_safe_domains').prop('checked'),
-		doRegexDangerKeywords: $('#do_regex_danger_keywords').prop('checked'),
-		doCheckEntireUrl: $('#do_check_entire_url').prop('checked'),
-		scanAll: $('#scan_all').prop('checked'),
-		continuousMatching: $('#continuous_matching').prop('checked'),
-
-		doPrefix: $('#do_prefix').prop('checked'),
-		doOutline: $('#do_outline').prop('checked'),
-		doBadge: $('#do_badge').prop('checked'),
-		injectCss: $('#inject_css').prop('checked'),
-		injectJs: $('#inject_js').prop('checked'),
-
-		prefixText: $('#prefix_text').val(),
-		outlineColor: $('#outline_color').val(),
-		badgeText: $('#badge_text').val(),
-		badgeColor: $('#badge_color').val(),
-		cssCode: ignoreP($('#css_code')),
-		jsCode: ignoreP($('#js_code'))
-	}, function() {
-		//Update background page
-		chrome.runtime.sendMessage({
-			action: "updateSettings"
-		});
-	});
-}, 500);
-
-//Update disabled inputs and stuff
-function updateInputStates() {
-	$('#prefix_text').attr("disabled", !$("#do_prefix").is(":checked"));
-	$('#outline_color').attr("disabled", !$("#do_outline").is(":checked"));
-	let disableBadgeOptions = !$("#do_badge").is(":checked");
-	$('#badge_text').attr("disabled", disableBadgeOptions);
-	$('#badge_color').attr("disabled", disableBadgeOptions);
-	$('#css_code').attr("disabled", !$("#inject_css").is(":checked"));
-	$('#js_code').attr("disabled", !$("#inject_js").is(":checked"));
+function writeForm(settings){
+  for(const key of keys){const field=$(key);if(field.type==="checkbox")field.checked=settings[key];else field.value=settings[key];}
+  refresh();
 }
-//Fires everytime something is changed. Saves settings and updates disabled inputs
-function saveAndUpdate() {
-	saveSettings();
-	updateInputStates();
+function refresh(){
+  const value=readForm(), compiled=DHMatcher.compile(value);
+  DH.applyTheme(value.theme);
+  for(const [toggle,fields] of [["doOutline",["outlineColor"]],["doPrefix",["prefixText"]],["doBadge",["badgeText","badgeColor"]],["injectCss",["cssCode"]]])for(const id of fields)$(id).disabled=!value[toggle];
+  $("wholeWords").disabled=value.doRegexDangerKeywords;
+  $("caseSensitive").disabled=value.doRegexDangerKeywords;
+  $("outline-demo").style.borderColor=value.doOutline?value.outlineColor:"transparent";
+  $("rule-count").textContent=["safeDomains","dangerDomains","badWords"].reduce((n,k)=>n+DHMatcher.lines(value[k]).length,0)+" rules";
+  const errors=$("errors");errors.hidden=!compiled.errors.length;
+  errors.textContent=compiled.errors.map(e=>e.field+": "+e.rule+" — "+e.message).join("\n");
+  dirty=saved!==null&&JSON.stringify(saved)!==JSON.stringify(value);
+  $("save").disabled=!dirty||!!compiled.errors.length;
+  $("save-status").textContent=compiled.errors.length?"Rules need attention":dirty?"Unsaved changes":"Settings saved";
+  $("save-detail").textContent=dirty?"Save to apply changes.":"Your settings are stored on this profile.";
+  return compiled;
 }
-function ignoreP(a) {
-	if(a.val() == pVal(a))
-		return '';
-	else return a.val();
+async function confirmAction(title,message){
+  $("confirm-title").textContent=title;$("confirm-text").textContent=message;
+  const dialog=$("confirm-dialog");
+  return new Promise(resolve=>{
+    dialog.addEventListener("close",()=>resolve(dialog.returnValue==="confirm"),{once:true});
+    dialog.returnValue="cancel";dialog.showModal();
+  });
 }
-function pVal(a) {
-	return a.data().placeholder.replace(/\\n/g, '\n');
+async function apply(){
+  const result=refresh();if(result.errors.length||!dirty)return;
+  const value=result.options;
+  if(value.mode==="automatic"&&saved?.mode!=="automatic"){
+    if(!await confirmAction("Apply automatic removal?","Matching URLs may lose all of their recorded visits. Test your rules first. Existing open pages will be previewed until their next navigation."))return;
+  }
+  $("save").disabled=true;
+  try{saved=await DH.saveSettings(value);refresh();}catch(_){$("save-status").textContent="Unable to save settings";$("save-detail").textContent="Try again; your changes remain in this form.";$("save").disabled=false;}
 }
-
-function bindHpTemplates() {
-	bindTemplate("Replace http with https", `
-if(item.url.startsWith("http") && !item.url.startsWith("https"))
-	item.url = item.url.replace("http", "https");
-`);
-
-	bindTemplate("Remove anchors", `
-for(let i = item.url.length - 1; i >= 0; i--) {
-	let c = item.url[i];
-	if(c === '/') break;
-	if(c === '#') {
-		item.url = item.url.substring(0, i);
-		break;
-	}
-}
-		`);
-
-	bindTemplate("Replace all history entries with 'http://example.com/'", `
-item.url = "http://example.com/";
-		`);
-
-	bindTemplate("Make all history entries link to the Wayback Machine", `
-if(!item.url.startsWith("https://web.archive.org/web/*/"))
-	item.url = "https://web.archive.org/web/*/" + item.url;
-		`);
-
-	bindTemplate("Fill your history with Rick Rolls", `
-if(!item.url.startsWith("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
-	item.url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&ignored=" + Math.random();
-		`);
-
-	bindTemplate("Leave no history (without using incognito mode)", `
-item.remove();
-		`);
-}
-
-function bindTemplate(name, code) {
-	let btn = document.createElement("button");
-	btn.textContent = name;
-	btn.onclick = function() {
-		let box = $("#history_processor");
-		if(box.val() == pVal(box)) {
-			box.val('');
-			box.css('color', 'black');
-		}
-
-		box.val((box.val().trim() + "\n\n" + "//" + name + "\n" + code.trim()).trim());
-
-		saveSettings();
-	}
-	btn.style.marginTop = "8px";
-	let t = document.getElementById("hp_templates");
-	t.appendChild(btn);
-	t.appendChild(document.createElement("br"));
-}
-
-function scrollToTop() {
-	//Scroll to top hack
-	$("#body").css("height", "500px");
-	$("#body").css("overflow-y", "hidden");
-	setTimeout(function() {
-		$("#body").css("height", "");
-		$("#body").css("overflow-y", "visible");
-	}, 100);
-}
-
-// Returns a function, that, as long as it continues to be invoked, will not
-// be triggered. The function will be called after it stops being called for
-// N milliseconds. If `immediate` is passed, trigger the function on the
-// leading edge, instead of the trailing.
-function debounce(func, wait, immediate) {
-	var timeout;
-	return function() {
-		var context = this, args = arguments;
-		var later = function() {
-			timeout = null;
-			if (!immediate) func.apply(context, args);
-		};
-		var callNow = immediate && !timeout;
-		clearTimeout(timeout);
-		timeout = setTimeout(later, wait);
-		if (callNow) func.apply(context, args);
-	};
-};
-
-jQuery(document).ready(function () {
-	//Hook placeholders
-	$('textarea').focus(function(){
-		if($(this).val() === pVal($(this))){
-			$(this).val('');
-		}
-		$(this).css('color', 'black');
-	});
-	$('textarea').blur(function(){
-		if($(this).val() === ''){
-			$(this).val(pVal($(this)));
-			$(this).css('color', 'grey');
-		}    
-	});
-
-	//Allows resetting of all settings
-	let clearModal = $("#clear_modal");
-	$("#clear_btn").click(function () {
-		clearModal.show();
-		scrollToTop();
-	});
-	let hideModal = function() {
-		clearModal.hide();
-	};
-	$("#clear_modal .close").click(hideModal);
-	$("#clear_no_btn").click(hideModal);
-	$("#clear_yes_btn").click(function() {
-		storage().clear(function() {
-			loadSettings();
-		});
-		hideModal();
-	});
-	window.onclick = function(event) {
-		if (event.target == $("#clear_modal")[0]) {
-			hideModal();
-		}
-	};
-
-	//Bind auto-save listeners
-	$("input[type=checkbox]").click(function () {
-		saveAndUpdate();
-	});
-	$('input[type=text]').on('input propertychange', function() {
-		saveAndUpdate();
-	});
-	$('input[type=color]').on('input', function() {
-		saveAndUpdate();
-	});
-	$("textarea").on('change keyup paste', function() {
-		saveAndUpdate();
-	});
-	$( window ).on("unload", function() {
-		saveAndUpdate();
-	});
-
-	//Bind history processor templates
-	bindHpTemplates();
-
-	//Show oninstall link if chrome
-	if (isChrome)
-		$("#oninstall_link").show();
-
-	//Load initial settings
-	loadSettings();
-
-	$('#backup_btn').click(function() {
-		storage().get(DEFAULT_OPTIONS(), function(items) {
-			dlFile("DynamicHistory_" + moment().format() + ".json", JSON.stringify(items));
-		});
-	});
-
-	let fileInput = $('#file_input');
-
-	$('#restore_btn').click(function() {
-		//Clear old restore
-		fileInput.prop('value', null);
-		fileInput.click();
-	});
-
-	fileInput.on('change', function() {
-		readBackup(fileInput);
-	});
-
-	//Disable history processor on firefix (no eval)
-	if(!isChrome)
-		$("#custom_hist_proc").hide();
+for(const key of keys)$(key).addEventListener("input",refresh);
+$("save").addEventListener("click",apply);
+document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key==="s"){event.preventDefault();apply();}});
+addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});
+$("test").addEventListener("click",async()=>{
+  const result=await DHMatcher.evaluateAsync(refresh(),$("test-url").value,$("test-text").value);
+  const box=$("test-result");box.hidden=false;box.dataset.status=result.status;
+  box.textContent=result.reason+(result.target?"\nRule: "+result.target:"")+"\nNo history was changed.";
 });
-
-function readBackup(element) {
-	let file = element[0].files[0]
-	if (file) {
-		let fr = new FileReader();
-		fr.onload = function(e) {
-			storage().set(JSON.parse(e.target.result), function() {
-				loadSettings(function() {
-					saveAndUpdate();
-					let restoreModal = $("#restore_modal");
-					restoreModal.show();
-					scrollToTop();
-
-					//Hack to trigger textarea placeholder updaters
-					$('textarea').focus();
-					$('textarea').blur();
-
-					let hideModal = function() {
-						restoreModal.hide();
-					};
-					$("#restore_modal .close").click(hideModal);
-					$("#restore_close_btn").click(hideModal);
-				});
-			});
-		};
-		fr.readAsText(file);
-	}
+$("backup").addEventListener("click",()=>{
+  const blob=new Blob([JSON.stringify(readForm(),null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="DynamicHistory-settings-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$("restore").addEventListener("click",()=>{$("file-input").value="";$("file-input").click();});
+$("file-input").addEventListener("change",async()=>{
+  const file=$("file-input").files[0];if(!file)return;
+  try{
+    if(file.size>1024*1024)throw Error("Backup exceeds 1 MB");
+    const value=JSON.parse(await file.text());
+    if(!value||typeof value!=="object"||Array.isArray(value)||!keys.some(k=>Object.hasOwn(value,k)))throw Error("Not a DynamicHistory settings backup");
+    const imported=DH.normalize({...value,mode:"preview"});
+    writeForm(imported);
+    $("save-status").textContent="Imported into form";$("save-detail").textContent="Review and save to apply. Preview mode is enabled.";
+  }catch(error){$("save-status").textContent="Import failed";$("save-detail").textContent=error.message;}
+});
+$("reset").addEventListener("click",async()=>{
+  if(!await confirmAction("Reset settings?","Replace the form with default settings? Nothing changes until you save."))return;
+  writeForm(DH.DEFAULTS);
+});
+async function init(){
+  try {
+    saved=await DH.getSettings();
+    writeForm(saved);
+  } catch (_) {
+    $("save-status").textContent="Unable to load settings";$("save-detail").textContent="Reload this page before editing.";
+  }
 }
+init();
 
-function dlFile(filename, data) {
-	let blob = new Blob([data], {type: 'text/json'});
-	let elem = window.document.createElement('a');
-	elem.href = window.URL.createObjectURL(blob);
-	elem.download = filename;        
-	document.body.appendChild(elem);
-	elem.click();        
-	elem.remove();
-}
+
